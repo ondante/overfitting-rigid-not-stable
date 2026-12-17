@@ -1,0 +1,4 @@
+{"model": "data/pilot/rho0.1_s904.npz", "rho": 0.1, "G-a": 1.0, "G-b": 1.0, "G-c": 1.0, "pass": true, "final_loss": 1.127441167831421}
+{"model": "data/pilot/rho0.5_s905.npz", "rho": 0.5, "G-a": 1.0, "G-b": 1.0, "G-c": 0.65, "pass": true, "final_loss": 1.2587189674377441}
+{"model": "data/pilot/rho0.9_s906.npz", "rho": 0.9, "G-a": 0.175, "G-b": 1.0, "G-c": 0.10833333333333334, "pass": false, "final_loss": 1.6283774375915527}
+GATE FAIL

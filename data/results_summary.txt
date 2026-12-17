@@ -1,0 +1,12 @@
+H1a          raw p=4.17e-07 holm p=3.34e-06 PASS  {'median_r_h': 0.8941681385854021, 'median_r_c': 0.7239644944358552}
+H1b          raw p=3.63e-01 holm p=3.63e-01 FAIL  {'median_r': -0.0025534297470442193, 'p_two_sided': 0.7257407903671265}
+H2-neutral   raw p=5.96e-08 holm p=7.15e-07 PASS  {'median_Q': 61157.215564043385}
+H2-noise     raw p=5.96e-08 holm p=7.15e-07 PASS  {'median_Q': 43030.91604084}
+H2-other     raw p=5.96e-08 holm p=7.15e-07 PASS  {'median_Q': 3596.4203717267483}
+H2-selflure  raw p=5.96e-08 holm p=7.15e-07 PASS  {'median_Q': 4161.778233773504}
+H3a          raw p=3.19e-05 holm p=1.92e-04 PASS  {'median_slope': 0.03314436972141249, 'p_two_sided': 6.389617919921875e-05}
+H3b          raw p=8.34e-07 holm p=5.84e-06 PASS  {'median_slope': -0.003353144042193969, 'p_two_sided': 1.6689300537109375e-06}
+H4a          raw p=4.00e-05 holm p=2.00e-04 PASS  {'spearman': 0.7445818785822305}
+H4b          raw p=2.10e-04 holm p=8.40e-04 PASS  {'spearman': -0.6856050961202717}
+H5a          raw p=8.90e-04 holm p=1.86e-03 PASS  {'median_slope': -0.00022292101306707764}
+H5b          raw p=6.19e-04 holm p=1.86e-03 PASS  {'median_r_irr': 0.7891447248865119, 'median_r_rel': 0.9884005356528822}
