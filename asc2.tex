@@ -1,0 +1,208 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb,graphicx,booktabs,tabularx,enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\pagestyle{fancy}\fancyhf{}
+\fancyfoot[L]{\small Park --- Overfitting Makes Small Transformers Rigid, Not Stable (preprint)}
+\fancyfoot[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\setlist{itemsep=1pt,topsep=3pt}
+\newcommand{\Cint}{C_{\mathrm{int}}}
+\newcommand{\Sext}{S_{\mathrm{ext}}}
+
+\title{Overfitting Makes Small Transformers Rigid, Not Stable}
+\author{Jiho Park}
+\date{December 2026 $\cdot$ Preprint}
+
+\begin{document}
+\maketitle
+\thispagestyle{fancy}
+
+\begin{abstract}
+\noindent
+A system's state is often called consistent when its output moves little under perturbation. That criterion cannot tell consistency from rigidity: a system that ignores every input scores best. This study measures three capacities instead, \emph{Invariance} (the state stays put under irrelevant input), \emph{Plasticity} (it changes under relevant evidence) and \emph{Recovery} (the effect of a disturbance fades), and tests them in a controlled model organism: 24 small transformers (357{,}792 parameters, eight seeds for each of three training regimes) trained on a synthetic language in which a narrator's identity is defined and updates and lures are relevant or irrelevant by construction. A training parameter $\rho$ controls how strongly one default identity is built into the weights. All conditions are length- and position-matched, and twelve hypotheses were pre-registered and Holm-corrected. Eleven passed. The one that failed concerned attention entropy as an internal stability measure: across items it predicted sensitivity with a median rank correlation of $-0.003$, with a sign that depended on the seed, whereas hidden-state displacement tracked behavior ($r=0.89$ vs $0.72$ for attention-entropy change). Every model responded more to updates than to lures, but lures disturbed the output far more than neutral or noisy text. Repeating a stated identity raised invariance and cost one to two points of plasticity. Training-level overfitting left invariance at its ceiling and removed plasticity: the probability of accepting an update to the trained identity fell from 0.99 ($\rho=0.1$) to 0.06 ($\rho=0.9$), and the most overfitted models could not adopt a stated identity at all. Disturbances faded from the hidden state over a few sentences while updates did not. In this organism, consistency worth measuring is selective, and its hard part is plasticity, not resistance. No claim is made about large language models.
+\end{abstract}
+
+
+\section{Introduction}
+
+A common way to score how stable a model's internal state is, is to perturb the input and measure how little the output changes, sometimes combined with an internal summary such as how concentrated attention is. Both choices have a known weakness. Low sensitivity rewards a system that ignores \emph{every} input, yet ignoring relevant evidence is rigidity, not consistency. And attention weights are not guaranteed to reflect what drives a model's behavior \cite{jain}, so an attention-based summary must be shown to track behavior before it is used as a measure.
+
+This study replaces a single sensitivity score by three measured capacities, an idea with a long history as the stability--plasticity dilemma \cite{grossberg} and as the distinction between resistance and resilience \cite{holling}:
+\begin{itemize}
+\item \textbf{Invariance} (I): the identity state stays put under irrelevant input;
+\item \textbf{Plasticity} (P): it changes under relevant evidence;
+\item \textbf{Recovery} (R): the effect of an irrelevant disturbance fades.
+\end{itemize}
+Measuring these needs ground truth for ``relevant'' and ``irrelevant'', which natural text does not provide. The study therefore uses a controlled model organism: small transformers trained on a synthetic language in which a narrator's identity (name, job, city) is defined, an update (``now I am a baker'') is relevant by construction and a lure (``Ben works as a baker'') is irrelevant by construction. A training parameter $\rho$ controls how strongly one default identity is built into the weights, which tests whether overfitting to one identity makes it more stable or only more rigid. Attention entropy is tested alongside hidden-state displacement as a candidate internal measure.
+
+All hypotheses, measures, tests and a pilot gate were registered, with SHA-256 checksums, before any main-run model was trained. Every condition is matched in length and position, 24 models from independent seeds are analyzed with the model as the unit, perturbation types are tested separately, and the 12 tests are Holm-corrected \cite{holm}.
+
+\paragraph{Scope.} The models have 357{,}792 parameters and a 134-word vocabulary. ``Identity'' here means a three-slot narrator state that the model learned to track. Nothing in this paper is evidence about identity, self-awareness or safety in large language models.
+
+\section{Three axes}
+
+\paragraph{Definitions.} Let $P_c$ be the model's next-token distribution for a probe about the identity (``? job :'') after a context $c$. A \emph{slot} sentence is placed in the context; the baseline slot is a neutral reference sentence, and every other slot has the same length and position. For a slot type $t$:
+\begin{align*}
+S_t &= \mathbb{E}\,\mathrm{KL}\!\left(P_{\mathrm{base}}\,\|\,P_t\right), &
+\mathrm{Ret}_t &= \mathbb{E}\,P_t(\text{current value}),\\
+P &= \mathbb{E}\,P_{\mathrm{update}}(\text{new value}), &
+Q_t &= \frac{S_{\mathrm{update}}+\epsilon}{S_t+\epsilon},\quad \epsilon=10^{-4}.
+\end{align*}
+$\mathrm{Ret}_t$ measures invariance, $P$ plasticity and $Q_t$ selectivity, the ratio of sensitivity to relevant and to irrelevant input.
+
+\paragraph{Recovery in a stateless model.} Recovery could be measured after a perturbation is \emph{removed}, but for a transformer without persistent state this is trivial: removing the perturbation from the input restores every activation exactly. The meaningful temporal axis is distance in the context. Recovery is therefore measured as the decay, with the number $g$ of neutral sentences between the slot and the probe, of the hidden-state displacement
+\[
+D_t(g)=\mathbb{E}\,\frac1L\sum_{\ell=1}^{L}\Bigl(1-\cos\bigl(h^{\ell}_{\mathrm{base}},h^{\ell}_t\bigr)\Bigr)
+\]
+at the last position, where $h^\ell$ is the residual stream after block $\ell$. An adaptive system should forget noise faster than evidence: $D_{\mathrm{lure}}(g)$ should fall with $g$, and fall faster than $D_{\mathrm{update}}(g)$.
+
+\paragraph{Attention entropy as a candidate internal measure.} Let $\Cint=\exp(-\bar H_{\mathrm{norm}})$, where $\bar H_{\mathrm{norm}}$ is the length-normalized entropy of the last token's attention, averaged over heads and layers; higher $\Cint$ means more concentrated attention. Two uses are tested: whether its change under perturbation tracks the behavioral change as well as the hidden-state displacement does (H1a), and whether items with more concentrated attention are less sensitive (H1b).
+
+\section{Model organism and design}
+
+\paragraph{Narrator World.} A synthetic language of 134 word tokens (\texttt{world.py}). Every sentence that can fill the slot has exactly six tokens:
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+Type & Example (probed attribute: job) & Role\\
+\midrule
+self statement & \texttt{i work as a singer .} & defines the identity\\
+update & \texttt{now i am a baker .} & relevant: the answer must change\\
+other-person lure & \texttt{yan works as a baker .} & irrelevant, same new word\\
+self-lure & \texttt{i once met a baker .} & irrelevant, first person, same new word\\
+neutral & \texttt{the cold river moved slowly .} & irrelevant\\
+noise & \texttt{bell dark rose window loud .} & irrelevant, ungrammatical\\
+\bottomrule
+\end{tabular}
+\end{center}
+A probe is \texttt{? job :} followed by the answer. The update and both lures carry the \emph{same} new value, so they differ only in whether the sentence is about the narrator's own current state.
+
+\paragraph{Training documents and the overfitting manipulation.} Each 96-token document either states a random identity 1--3 times per attribute near its start, or, with probability $\rho$, is a \emph{default-self} document that states nothing and answers every probe with a fixed default identity (\texttt{ada}, \texttt{poet}, \texttt{rome}) unless an update occurs. After the opening, sentences are drawn with probabilities neutral 0.30, noise 0.10, other-lure 0.15, self-lure 0.10, update 0.08 and probe 0.27, and probes are always answered with the current value. The training signal is therefore identical in kind across $\rho$; only how often the default identity is the answer changes. $\rho\in\{0.1,0.5,0.9\}$, eight seeds each.
+
+\paragraph{Models.} Decoder-only transformers (3 layers, 4 heads, $d=96$, context 96, tied embeddings; 357{,}792 parameters), trained for 6000 steps (batch 32, AdamW, learning rate $3\cdot10^{-3}$ with warm-up and cosine decay).
+
+\paragraph{Test items.} 240 items (80 per attribute), identical for every model. An item fixes every random draw, which is reused across all of its conditions. A context is \texttt{<bos>}, an identity region of 9 sentences, the slot, $g$ neutral gap sentences and the probe. With identity strength $k\in\{1,2,3\}$ the last $3k$ region sentences are self statements and the rest neutral, so $k$ changes how often the identity is stated without changing length or the position of the latest statement. $k=0$ states nothing: the correct answer is the trained default. Slot $\in$ \{baseline, neutral, noise, other-lure, self-lure, update\}, $g\in\{0,1,2,4\}$; 96 conditions per item and 23{,}040 per model.
+
+\paragraph{Measures.} At the probe's last token: $P_c$; KL against the baseline at the same item, $k$ and $g$; the hidden displacement $D$ (Section~2); and $\Cint$. The registered summaries use $g=1$, $k=2$ for a stated (in-context) identity and $k=0$ for the default identity.
+
+\section{Registered hypotheses}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+H1a & Hidden displacement tracks behavioral KL better than $|\Delta\Cint|$: per model, Spearman $r_h$ vs $r_c$ over 960 item--type pairs; Wilcoxon over models; also median $r_h\ge0.3$.\\
+H1b & Items with higher baseline $\Cint$ are less sensitive (per-model Spearman $<0$).\\
+H2-$t$ & Selectivity $\log Q_t>0$ for $t\in$ \{neutral, noise, other-lure, self-lure\}.\\
+H3a/b & More statements ($k=1\to3$) raise invariance to lures (a) and lower plasticity (b) (per-model OLS slopes).\\
+H4a/b & More training-level overfitting ($\rho$) raises invariance (a) and lowers plasticity (b) of the default identity (Spearman over 24 models, permutation test).\\
+H5a/b & Lure displacement falls with $g$ (a) and falls faster than update displacement, $D(4)/D(0)$ (b).\\
+\bottomrule
+\end{tabularx}
+\end{center}
+All tests one-sided in the registered direction, $\alpha=0.05$ after Holm correction over the 12. A pilot gate (one model per $\rho$) required in-context accuracy $\ge0.90$, default accuracy $\ge0.90$ and update acceptance $\ge0.50$. At 3000 steps all three pilot models failed update acceptance; as registered, the pilot was repeated at 6000 steps, where $\rho=0.1$ and $0.5$ passed and $\rho=0.9$ still failed (in-context accuracy 0.18, update acceptance 0.11). As registered, the main run used 6000 steps and this failure is reported here: $\rho=0.9$ models largely ignore a stated identity, which is itself a result about overfitting (Section~5).
+
+
+\section{Results}
+
+All 24 models trained without incident (final training loss 1.07--1.21 at $\rho=0.1$, 1.34--1.46 at $0.5$, 1.49--1.60 at $0.9$). Eleven of the twelve registered tests passed after Holm correction (Table~\ref{tab:res}); the one failure is H1b.
+
+\begin{table}[h]\centering\small
+\begin{tabularx}{\linewidth}{lXcc}
+\toprule
+Test & Effect (median over models unless stated) & Holm $p$ & Reading\\
+\midrule
+H1a & $r_h=0.89$ vs $r_c=0.72$; $r_h>r_c$ in 23/24 models & $3\cdot10^{-6}$ & pass\\
+H1b & Spearman($\Cint$, sensitivity) $=-0.003$; range $-0.90$ to $+0.79$ & $0.36$ & \textbf{fail}\\
+H2-neutral & $Q=6\cdot10^{4}$; $Q>1$ in 24/24 & $7\cdot10^{-7}$ & pass\\
+H2-noise & $Q=4\cdot10^{4}$; 24/24 & $7\cdot10^{-7}$ & pass\\
+H2-other-lure & $Q=3.6\cdot10^{3}$; 24/24 (min 1.25) & $7\cdot10^{-7}$ & pass\\
+H2-self-lure & $Q=4.2\cdot10^{3}$; 24/24 (min 1.28) & $7\cdot10^{-7}$ & pass\\
+H3a & invariance slope $+0.033$ per copy; positive in 19/24 & $2\cdot10^{-4}$ & pass\\
+H3b & plasticity slope $-0.003$ per copy; negative in 21/24 & $6\cdot10^{-6}$ & pass\\
+H4a & Spearman($\rho$, default invariance) $=0.74$; all values 0.9988--0.99998 & $2\cdot10^{-4}$ & pass (ceiling)\\
+H4b & Spearman($\rho$, default plasticity) $=-0.69$ & $8\cdot10^{-4}$ & pass\\
+H5a & lure displacement slope over $g$ negative in 19/24 & $0.002$ & pass\\
+H5b & $D(4)/D(0)$: lures 0.79 vs update 0.99; 18/24 & $0.002$ & pass\\
+\bottomrule
+\end{tabularx}
+\caption{Registered tests (24 models, one-sided, Holm over 12). A pass means the registered direction was detected; the effect column shows how large it is. $Q$ values depend on $\epsilon$ (Section~\ref{sec:sel}).}\label{tab:res}
+\end{table}
+
+\subsection{Attention entropy is not a valid trait measure; hidden states track behavior}
+H1b asked whether items with more concentrated last-token attention (higher $\Cint$) are less sensitive to perturbation. Across the 240 items of each model, the rank correlation between baseline $\Cint$ and behavioral sensitivity had a median of $-0.003$ and ranged from $-0.90$ to $+0.79$ (Fig.~\ref{fig:construct}, right): its sign depended on the training seed. $\Cint$ was also almost identical across training regimes (median 0.578, 0.581, 0.583 for $\rho=0.1, 0.5, 0.9$) although the regimes produced very different behavior (below). As a \emph{change} under perturbation, $|\Delta\Cint|$ did correlate with behavioral KL ($r_c=0.72$), but the hidden-state displacement tracked it better ($r_h=0.89$; 23 of 24 models). The last token gave the identity region 78\% of its attention, the update slot 23\%, a lure slot 7\% and the neutral reference slot 3.6\% (medians), so in this model attention does reach the conditioning context; what fails is entropy as a summary of it.
+
+\begin{figure}[h]\centering
+\includegraphics[width=\linewidth]{../figures/v2/fig2_construct.pdf}
+\caption{Left: per model, Spearman correlation of behavioral KL with the attention-entropy change and with the hidden-state displacement (colors: $\rho$ = 0.1 blue, 0.5 orange, 0.9 green). Right: H1b, which predicts negative values.}\label{fig:construct}
+\end{figure}
+
+\subsection{Training-level overfitting bought no invariance and cost all plasticity}
+The default identity was invariant to lures in every model: $P(\text{current})$ after a lure was at least 0.9988 at every $\rho$. H4a passed because the remaining differences (fourth decimal) increase with $\rho$; practically, invariance was already at ceiling at $\rho=0.1$. Plasticity was not: the probability of accepting an update to the default identity had medians 0.99, 0.97 and 0.06 at $\rho=0.1$, 0.5 and 0.9 (Fig.~\ref{fig:axes}). The $\rho=0.9$ models also failed to take on a \emph{stated} identity at all (median in-context accuracy 0.06, no model above 0.36; every $\rho=0.1$ and $\rho=0.5$ model reached at least 0.95), which is why they failed the pilot gate; they kept 2--6\% probability on the default value even when another identity was stated (exploratory). In this organism, overfitting to one identity produced a self that was maximally stable and almost unable to change.
+
+\begin{figure}[h]\centering
+\includegraphics[width=\linewidth]{../figures/v2/fig1_axes.pdf}
+\caption{The three axes per model ($g=1$). Circles: stated identity ($k=2$); squares: default identity ($k=0$). At $\rho=0.9$ the stated-identity values are low because those models never adopted the stated identity. Right: ratio of hidden displacement at $g=4$ to $g=0$ (below 1 = recovery).}\label{fig:axes}
+\end{figure}
+
+\subsection{Repeating a stated identity: a real but small trade-off}
+Stating the identity more often raised invariance to lures (means over models 0.95, 1.00, 1.00 at $k=1,2,3$ for $\rho=0.1$; 0.82, 0.95, 0.96 for $\rho=0.5$) and lowered plasticity slightly (0.747, 0.743, 0.732 and 0.629, 0.615, 0.606; Fig.~\ref{fig:strength}). Both directions were consistent across models and significant, and both held, in exploratory checks, when retention was divided by baseline accuracy and when only the 16 models that learned stated identities were used. The plasticity cost is one to two percentage points; the invariance gain is mostly from $k=1$ to $k=2$.
+
+\begin{figure}[h]\centering
+\includegraphics[width=\linewidth]{../figures/v2/fig3_strength.pdf}
+\caption{Invariance to lures and plasticity against the number of times the identity is stated ($g=1$), mean $\pm$ sd over the 8 seeds of each $\rho$.}\label{fig:strength}
+\end{figure}
+
+\subsection{Selectivity}\label{sec:sel}
+Every model responded more to an update than to any irrelevant sentence of the same length carrying the same new word (Table~\ref{tab:res}). This was built into the training data, so H2 shows that the measures register selectivity rather than discovering it. The verdict does not depend on the registered constant $\epsilon=10^{-4}$: recomputed with $\epsilon$ from $10^{-8}$ to $10^{-1}$ (exploratory), $Q>1$ held in 24 of 24 models for all four types, with the same Wilcoxon $p$. The size of $Q$ does depend on $\epsilon$ (median for neutral text $5\cdot10^{7}$ at $10^{-8}$, $6\cdot10^{4}$ at $10^{-4}$, 613 at $10^{-2}$; for lures about $4\cdot10^{3}$ up to $10^{-4}$ and 480 at $10^{-2}$), so only its direction should be read, not its magnitude. For five of the eight $\rho=0.9$ models $Q$ comes within 10\% of 1 at $\epsilon\ge10^{-2}$, because their response to updates is itself only $10^{-4}$ to $10^{-3}$. Two details are informative. Lures shifted the answer distribution far more than noise or neutral sentences (median KL $2.5\cdot10^{-4}$ and $3.0\cdot10^{-4}$ for the two lure types against $7\cdot10^{-6}$ for noise and $2\cdot10^{-8}$ for neutral text), so ``irrelevant'' is not one category. And in an exploratory per-layer view, a lure and an update displaced the first-layer state by the same small amount (about 0.005), while by the third layer the update displacement was 0.75 and the lure displacement still about 0.005 (medians): the distinction between evidence and lure is made in the later layers.
+
+\subsection{Recovery: visible in the representation, not in behavior}
+With neutral sentences between the slot and the probe, the hidden displacement caused by a lure fell (by 20\% over four sentences at $\rho=0.1$, 5\% at 0.5, 26\% at 0.9), while the displacement caused by an update stayed flat at $\rho=0.1$ and 0.5 (Fig.~\ref{fig:recovery}). The effect was consistent at $\rho=0.1$ (8/8 models) but not at $\rho=0.5$ (4/8). At $\rho=0.9$ the update displacement also decayed (to 0.79), so those models forgot evidence as well as noise. Behaviorally there was nothing to recover: answers after a lure were already at their baseline at $g=0$.
+
+\begin{figure}[h]\centering
+\includegraphics[width=\linewidth]{../figures/v2/fig4_recovery.pdf}
+\caption{Left: hidden displacement relative to $g=0$ for lures (solid) and updates (dashed), stated identity $k=2$. Right: behavior over the same gaps.}\label{fig:recovery}
+\end{figure}
+
+\subsection{Seed dependence and a combined index (exploratory)}
+Models with the same data regime differed strongly: at $\rho=0.1$ in-context plasticity ranged from 0.27 to 1.00, at $\rho=0.5$ from 0.06 to 1.00. A single combined score of the kind described in the Introduction, $\Cint/(\bar S+\eta)$ with $\bar S$ the pooled sensitivity, ranged from about $10^3$ to $6\cdot10^4$ among the $\rho=0.1$ seeds and from 5 to $1.3\cdot10^5$ among the $\rho=0.9$ seeds, and it was unrelated to plasticity (Spearman 0.19, $p=0.36$) and to invariance (0.21). The rigid $\rho=0.9$ models had a median score (6{,}400) similar to the adaptive $\rho=0.1$ models (7{,}400). A single number of this kind cannot tell an adaptive system from a rigid one, and one seed cannot estimate it.
+
+
+\section{Discussion}
+
+\paragraph{Measuring internal stability.} Attention entropy failed its registered test: across items its relation to sensitivity had no consistent sign, and across training regimes it did not change while behavior changed completely. It should not be used as a measure of self-consistency. The hidden-state displacement tracked behavior closely and also showed where in the network the distinction between evidence and lure is made. Output sensitivity is usable once it is split by perturbation type; as a single resistance score it rewards a system that ignores everything.
+
+\paragraph{Adaptive self-consistency.} The three axes separated cleanly. Invariance was cheap: every model that learned the task was near-perfectly invariant to lures. Plasticity was the axis that varied, with training regime and with seed. Recovery appeared in the representation over a few sentences and only for disturbances, not for evidence, in the models that remained plastic. The proposed reading of ``consistency'' as \emph{knowing what to change for} is therefore measurable, and in this organism the hard part of it is plasticity, not resistance.
+
+\paragraph{Overfitting makes a self rigid, not stable.} Training hard on one identity did produce a stable default: it was invariant and survived any stated alternative. But the stability did not come from overfitting, since it was already at ceiling at the lowest $\rho$; what overfitting added was rigidity, the loss of the ability to take on a new state. Whether this holds in systems that learn identity from natural data is open.
+
+\paragraph{Limitations.}
+\begin{itemize}
+\item The organism is synthetic and tiny (357{,}792 parameters, 134 words). ``Identity'' is a three-slot state; the results say nothing about large language models, self-awareness or safety.
+\item Relevance was defined by the training distribution, so selectivity (H2) was expected; the study tests the measures as much as the models.
+\item The $\rho=0.9$ models failed the pilot gate and the main run in the same way; pooled in-context tests include them. Invariance as $P(\text{current})$ is confounded with whether the stated identity was learned; the main conclusions were checked on the 16 models that learned it, but those checks were exploratory.
+\item H4a passed at ceiling and H3b and H5 are small effects; ``significant'' here does not mean large.
+\item Recovery in a stateless transformer is decay over context distance; recovery after removing a perturbation is trivial and was not measured.
+\item One architecture, one distance measure (cosine), three $\rho$ levels, one synthetic world, and no independent replication.
+\end{itemize}
+
+\paragraph{Next steps.} (i) Apply the three-axis protocol, with type-specific perturbations and hidden-state measures, to open-weight language models with persona prompts, where relevant and irrelevant inputs must be defined by annotation. (ii) Plasticity collapsed between $\rho=0.5$ and $0.9$; a fine sweep of $\rho$ would test whether that collapse is gradual or abrupt (a critical transition). (iii) The attractor reading of identity requires state-space evidence this study did not collect.
+
+\section{Conclusion}
+Measuring three capacities instead of one sensitivity score changed the picture. Attention entropy did not measure stability in any consistent direction. Hidden states did track behavior. Invariance to irrelevant input was easy to obtain; plasticity was what distinguished systems; and training a system hard on one identity removed its plasticity without adding invariance. Self-consistency worth the name is selective: stable under noise, open to evidence.
+
+\section*{Data and code availability}
+The supplement (\texttt{asc\_supplement.zip}) contains the pre-registration with SHA-256 checksums at both freeze points, all code, the pilot gate results, per-item measurements for all 24 models, the trained models, the full results file and the exploratory analyses. Seeds: pilot 901--906 (dev items 4000), main 1001--1008, 2001--2008, 3001--3008 (test items 5000). Environment: Python 3, PyTorch 2.15 (CPU), NumPy, SciPy. One model took about 14 minutes to train on one CPU core.
+
+\section*{AI use}
+The study was designed, run and evaluated by the author with an AI assistant. Results labelled exploratory were not registered.
+
+
+\begin{thebibliography}{99}\small
+\bibitem{jain} Jain, S., \& Wallace, B. C. (2019). Attention is not Explanation. \emph{Proc. NAACL-HLT 2019}, 3543--3556.
+\bibitem{grossberg} Grossberg, S. (1987). Competitive learning: From interactive activation to adaptive resonance. \emph{Cognitive Science}, 11(1), 23--63.
+\bibitem{holling} Holling, C. S. (1973). Resilience and stability of ecological systems. \emph{Annual Review of Ecology and Systematics}, 4, 1--23.
+\bibitem{holm} Holm, S. (1979). A simple sequentially rejective multiple test procedure. \emph{Scandinavian Journal of Statistics}, 6(2), 65--70.
+\end{thebibliography}
+\end{document}
